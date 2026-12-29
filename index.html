@@ -1171,9 +1171,21 @@
       if (!forceRetry && state.catalogCache[catId]) return state.catalogCache[catId];
       const cfg = CATALOG_CONFIG[catId];
       try {
-        const res = await fetch(cfg.jsonUrl, { cache: 'force-cache' });
+        const res = await fetch(cfg.jsonUrl, { cache: 'no-cache' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const result = { ...normalizeProducts(await res.json()), error: '' };
+        let rawJson = await res.json();
+        // Algunos catálogos se publican como manifiesto {partes:[...]} sin
+        // productos (p. ej. luminarias.json): hay que cargar cada parte.
+        if (rawJson && Array.isArray(rawJson.partes)) {
+          const base = cfg.jsonUrl.split('?')[0].replace(/[^/]+$/, '');
+          const parts = await Promise.all(rawJson.partes.map(part =>
+            fetch(base + part, { cache: 'no-cache' }).then(r => {
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.json();
+            })));
+          rawJson = { productos: parts.flatMap(p => Array.isArray(p) ? p : (p.productos || [])) };
+        }
+        const result = { ...normalizeProducts(rawJson), error: '' };
         state.catalogCache[catId] = result;
         return result;
       } catch (err) {
@@ -1430,7 +1442,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       renderServicesAndFormOptions();
       renderCatalogCardsHome();
-      fetch('assets/catalogos/indice.json', { cache: 'force-cache' }).then(r => r.ok ? r.json() : null).then(counts => {
+      fetch('assets/catalogos/indice.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(counts => {
         if (!counts) return;
         Object.entries(counts).forEach(([id, count]) => { if (CATALOG_CONFIG[id]) CATALOG_CONFIG[id].conteoReferencia = count; });
         renderCatalogCardsHome();
