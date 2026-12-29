@@ -21,6 +21,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('.add');if(!b)ret
 q.addEventListener('input',render);review.addEventListener('click',()=>dialog.showModal());
 document.querySelector('#closeSummary').addEventListener('click',()=>dialog.close());
 grid.innerHTML=Array.from({length:8},()=>'<div class="skeleton" aria-hidden="true"><div class="ph"></div><div class="ln"></div><div class="ln"></div></div>').join('');
-fetch(`assets/catalogos/${catalog}.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(data=>{DATA=data.productos;
+fetch(`assets/catalogos/${catalog}.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(async data=>{
+ if(data&&Array.isArray(data.partes)){const parts=await Promise.all(data.partes.map(part=>fetch(`assets/catalogos/${part}`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})));data={productos:parts.flatMap(p=>Array.isArray(p)?p:(p.productos||[]))};}
+ DATA=data.productos||[];
  ['Todo',...new Set(DATA.map(d=>d.sub))].forEach(s=>{const b=document.createElement('button');b.type='button';b.className='chip'+(s==='Todo'?' on':'');b.textContent=s;b.onclick=()=>{sub=s;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));render()};chips.appendChild(b)});
  render();}).catch(()=>{count.textContent='No se pudo cargar el catálogo. Revisa tu conexión o escríbenos por WhatsApp al 452 200 5085.';grid.innerHTML='';});
